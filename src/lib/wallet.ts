@@ -39,6 +39,20 @@ export async function disconnect(w: Wallet): Promise<void> {
  */
 export async function signAll(w: Wallet, account: WalletAccount, txs: Uint8Array[]): Promise<Uint8Array[]> {
   const f = (w.features as unknown as SolanaSignTransactionFeature)[SolanaSignTransaction];
-  const outs = await f.signTransaction(...txs.map((transaction) => ({ account, chain: CHAIN, transaction })));
-  return outs.map((o) => o.signedTransaction);
+  const inputs = txs.map((transaction) => ({ account, chain: CHAIN, transaction }));
+  try {
+    const outs = await f.signTransaction(...inputs);
+    if (outs.length === txs.length) return outs.map((o) => o.signedTransaction);
+  } catch (e) {
+    if (isRejection(e) || txs.length === 1) throw e;
+  }
+  // Some wallets only sign one transaction per call: fall back to one prompt each.
+  const signed: Uint8Array[] = [];
+  for (const input of inputs) signed.push((await f.signTransaction(input))[0].signedTransaction);
+  return signed;
+}
+
+export function isRejection(e: unknown): boolean {
+  const m = String((e as { message?: string })?.message ?? e);
+  return /reject|denied|declin|cancel/i.test(m) || (e as { code?: number })?.code === 4001;
 }

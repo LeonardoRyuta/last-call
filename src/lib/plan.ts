@@ -2,6 +2,7 @@ import type { Wallet, WalletAccount } from "@wallet-standard/base";
 import type { Position, TokenAccount } from "../core/analyze";
 import { CASH_MINTS, TAX_YEAR } from "../core/constants";
 import { realize, type Realization } from "../core/lots";
+import { HttpError } from "./net";
 import { tokenAccounts } from "./scan";
 import { buildCleanupTxs, executeOrder, PAIRS_PER_TX, latestBlockhash, sellOrder, sendAndConfirm, simulate, type Cleanup, type JupOrder, type SimResult } from "./txs";
 import { signAll } from "./wallet";
@@ -127,7 +128,17 @@ export async function execute(
       const { p, o } = orders[k];
       step(`Selling ${p.symbol}`);
       try {
-        const r = await executeOrder(signed[k], o.requestId);
+        let r: Awaited<ReturnType<typeof executeOrder>>;
+        try {
+          r = await executeOrder(signed[k], o.requestId);
+        } catch (e) {
+          // Jupiter refuses a transaction the wallet changed (some wallets add guard instructions).
+          // It is still a valid signed swap, so land it through our own RPC instead.
+          if (!(e instanceof HttpError) || e.status >= 500 || !o.lastValidBlockHeight) throw e;
+          step(`Sending ${p.symbol} through Solana directly`);
+          const sig = await sendAndConfirm(signed[k], BigInt(o.lastValidBlockHeight));
+          r = { status: "Success", signature: sig, totalOutputAmount: o.outAmount };
+        }
         if (r.status !== "Success" || !r.signature) throw new Error(r.error || `Jupiter: ${r.status} (${r.code})`);
         const proceedsUsd = Number(r.totalOutputAmount ?? o.outAmount) / 1e6;
         const soldTs = Math.floor(Date.now() / 1000);

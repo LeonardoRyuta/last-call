@@ -115,7 +115,7 @@ export function Review(props: {
                 <ul className="plan">
                   <li>
                     <span>Burn {dry.cleanups.filter((c) => c.burn).length} dead coin(s), close {dry.cleanups.length} account(s)</span>
-                    <span className="ok">+{sol(dry.rentLamports)}</span>
+                    <span className="ok">+{sol(dry.rentLamports)}{dry.sells.length ? " + rent from sold coins" : ""}</span>
                   </li>
                   {dry.sims.map((s, i) => (
                     <li key={i}>
