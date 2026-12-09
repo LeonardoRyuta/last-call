@@ -158,8 +158,8 @@ export async function marketsFor(mints: string[], count: () => void = () => {}):
         const a = t.attributes;
         const num = (s: string | null) => (s === null || s === undefined || s === "" ? null : Number.isFinite(Number(s)) ? Number(s) : null);
         out.set(a.address, {
-          symbol: a.symbol,
-          name: a.name,
+          symbol: unescapeHtml(a.symbol),
+          name: unescapeHtml(a.name),
           priceUsd: num(a.price_usd),
           reserveUsd: num(a.total_reserve_in_usd),
           image: a.image_url && a.image_url !== "missing.png" ? a.image_url : null,
@@ -168,6 +168,11 @@ export async function marketsFor(mints: string[], count: () => void = () => {}):
     }),
   );
   return out;
+}
+
+/** CoinGecko returns token names HTML-escaped ("J&amp;P"); React escapes again on render. */
+export function unescapeHtml(s: string): string {
+  return (s ?? "").replace(/&(amp|lt|gt|quot|#39|#x27);/g, (_, e: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", "#x27": "'" })[e] ?? _);
 }
 
 interface ParsedAccount {

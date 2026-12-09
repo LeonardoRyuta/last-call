@@ -6,6 +6,7 @@ import { Countdown } from "./Countdown";
 import { isAddress, shortAddr } from "./format";
 import { Method } from "./Method";
 import { Results } from "./Results";
+import { WalletPicker } from "./WalletPicker";
 
 /** A public wallet used for the read-only example: a memecoin trader with 2026 losses. */
 export const EXAMPLE_WALLET = "J5sjfjiCugFTDaZJK49vGXjpMFhrmTYhMm79Bzt7ebCn";
@@ -46,6 +47,7 @@ export function App() {
       const r = routeFromHash();
       setMethod(r.method);
       if (r.address) scan(r.address);
+      else if (!r.method) setView({ kind: "home" });
     };
     go();
     window.addEventListener("hashchange", go);
@@ -167,12 +169,7 @@ function Home(props: {
             {wallets.length === 0 ? (
               <span className="fine">No Solana wallet found in this browser. Install Phantom, Solflare or Backpack, or look up any address below.</span>
             ) : (
-              wallets.map((w) => (
-                <button key={w.name} className="btn primary" onClick={() => onConnect(w)}>
-                  <img src={w.icon} alt="" width={18} height={18} style={{ verticalAlign: -3, marginRight: 8, borderRadius: 4 }} />
-                  Connect {w.name}
-                </button>
-              ))
+              <WalletPicker wallets={wallets} onConnect={onConnect} />
             )}
             <button className="btn" onClick={() => onOpen(EXAMPLE_WALLET)}>See an example</button>
           </div>

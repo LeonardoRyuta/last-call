@@ -10,15 +10,17 @@ import { sol, usd, usdSmart } from "./format";
  * Jupiter quote and every clean-up transaction has passed a mainnet simulation.
  */
 export function Review(props: {
-  wallet: Wallet;
-  account: WalletAccount;
+  /** Null in read-only mode: the dry run still runs, signing is disabled. */
+  wallet: Wallet | null;
+  account: WalletAccount | null;
+  owner: string;
   sells: Position[];
   cleanups: Position[];
   harvestLoss: number;
   onClose: () => void;
   onDone: (o: Outcome) => void;
 }) {
-  const { wallet, account, sells, cleanups, harvestLoss, onClose, onDone } = props;
+  const { wallet, account, owner, sells, cleanups, harvestLoss, onClose, onDone } = props;
   const [dry, setDry] = useState<DryRun | null>(null);
   const [msg, setMsg] = useState("Preparing");
   const [err, setErr] = useState("");
@@ -27,7 +29,7 @@ export function Review(props: {
 
   useEffect(() => {
     let live = true;
-    dryRun(account.address, sells, cleanups, (m) => live && setMsg(m))
+    dryRun(owner, sells, cleanups, (m) => live && setMsg(m))
       .then((d) => live && setDry(d))
       .catch((e) => live && setErr((e as Error).message));
     return () => {
@@ -42,7 +44,7 @@ export function Review(props: {
   const simsOk = dry ? dry.sims.every((s) => s.ok) : false;
 
   async function go() {
-    if (!dry) return;
+    if (!dry || !wallet || !account) return;
     setRunning(true);
     setErr("");
     const step = (m: string) => setLog((l) => [...l, m]);
@@ -77,7 +79,7 @@ export function Review(props: {
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="review-title">
       <div className="sheet">
-        <h2 id="review-title">Check before you sign</h2>
+        <h2 id="review-title">{wallet ? "Check before you sign" : "Preview the plan"}</h2>
         <p className="fine">
           Everything below was quoted by Jupiter and simulated on Solana mainnet. Nothing has been signed yet.
         </p>
@@ -142,9 +144,13 @@ export function Review(props: {
         {err ? <p className="err">{err}</p> : null}
         <div className="foot">
           <button className="btn ghost" onClick={onClose} disabled={running}>Cancel</button>
-          <button className="btn primary" onClick={go} disabled={!dry || running || (!sellable.length && !dry.cleanups.length) || (dry.sims.length > 0 && !simsOk)}>
-            {running ? "Working…" : `Sign in ${wallet.name}`}
-          </button>
+          {wallet ? (
+            <button className="btn primary" onClick={go} disabled={!dry || running || (!sellable.length && !dry.cleanups.length) || (dry.sims.length > 0 && !simsOk)}>
+              {running ? "Working…" : `Sign in ${wallet.name}`}
+            </button>
+          ) : (
+            <span className="fine">Read only: connect this wallet to sign.</span>
+          )}
         </div>
       </div>
     </div>

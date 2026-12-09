@@ -9,6 +9,7 @@ import { marketsFor, type ScanResult } from "../lib/scan";
 import { explorerToken, qty, shortAddr, sol, usd, usdSmart } from "./format";
 import { Graveyard } from "./Graveyard";
 import { Review } from "./Review";
+import { WalletPicker } from "./WalletPicker";
 
 const INCOMES: { label: string; single: number; mfj: number }[] = [
   { label: "Under $50k", single: 40_000, mfj: 80_000 },
@@ -250,10 +251,10 @@ export function Results(props: {
           </button>
         ) : (
           <div className="cta">
-            <span className="fine">Read only.</span>
-            {wallets.map((w) => (
-              <button key={w.name} className="btn small" onClick={() => onConnect(w)}>Connect {w.name} to act</button>
-            ))}
+            <button className="btn" disabled={!(sells.length || buries.length || closes.length)} onClick={() => setReviewing(true)}>
+              Preview the plan
+            </button>
+            {wallets.length ? <WalletPicker wallets={wallets} onConnect={onConnect} label="Connect this wallet to act" /> : <span className="fine">Install a Solana wallet to act.</span>}
           </div>
         )}
       </div>
@@ -261,10 +262,11 @@ export function Results(props: {
         Prices, pools, swaps and buy prices: data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a>.
       </p>
 
-      {reviewing && wallet && account ? (
+      {reviewing ? (
         <Review
-          wallet={wallet}
-          account={account}
+          wallet={wallet && account ? wallet : null}
+          account={wallet && account ? account : null}
+          owner={scan.wallet}
           sells={sells}
           cleanups={[...buries, ...closes]}
           harvestLoss={harvestTotal}
